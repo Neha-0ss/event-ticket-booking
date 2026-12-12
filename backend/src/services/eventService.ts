@@ -58,8 +58,7 @@ export async function createEvent(input: Record<string, unknown>) {
 }
 
 export async function listUpcomingEvents() {
-  const events = await Event.find({ startsAt: { $gt: new Date() } }).sort({ startsAt: 1 });
-  return events.map(toPublicEvent);
+  return searchUpcomingEvents({});
 }
 
 // Turns user text into a regex that matches it literally, so "(" or ".*" cannot act as patterns.
