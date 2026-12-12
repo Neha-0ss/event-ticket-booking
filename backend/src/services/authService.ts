@@ -32,7 +32,7 @@ function toPublicUser(user: HydratedDocument<IUser>) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
-function normalizeEmail(email: string): string {
+export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
