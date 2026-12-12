@@ -6,6 +6,7 @@ import { parseSearchCriteria } from '../validation/eventSearchValidation';
 import { parsePositiveInteger } from '../validation/quantityValidation';
 import { EVENT_NOT_FOUND } from '../errors/messages';
 import { isObjectId } from '../validation/objectId';
+import { Booking } from '../models/Booking';
 
 
 
@@ -139,10 +140,14 @@ export async function updateEvent(id: string, input: Record<string, unknown>) {
 export async function deleteEvent(id: string): Promise<void> {
   assertEventId(id);
 
-  const deleted = await Event.findByIdAndDelete(id);
-  if (!deleted) {
+  if (!(await Event.exists({ _id: id }))) {
     throw new AppError(404, EVENT_NOT_FOUND);
   }
+  // Booking history is kept, so an event that has ever been booked cannot be deleted.
+  if (await Booking.exists({ event: id })) {
+    throw new AppError(409, 'Cannot delete an event that has bookings');
+  }
+  await Event.deleteOne({ _id: id });
 }
 
 export async function addSeatsToEvent(id: string, input: Record<string, unknown>) {
