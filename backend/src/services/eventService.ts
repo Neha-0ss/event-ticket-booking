@@ -31,6 +31,18 @@ export function toPublicEvent(event: HydratedDocument<IEvent>) {
     seatsAvailable: event.seatsAvailable,
   };
 }
+// Runs a database write and turns a unique-index violation on the event code into a clear 409.
+async function withDuplicateCodeCheck<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    // Safety net: two simultaneous requests with the same code hit the unique index.
+    if (isDuplicateKeyError(error)) {
+      throw new AppError(409, DUPLICATE_CODE_MESSAGE);
+    }
+    throw error;
+  }
+}
 
 export async function createEvent(input: Record<string, unknown>) {
   const data: IEvent = {
@@ -47,15 +59,7 @@ export async function createEvent(input: Record<string, unknown>) {
     throw new AppError(409, DUPLICATE_CODE_MESSAGE);
   }
 
-  try {
-    return toPublicEvent(await Event.create(data));
-  } catch (error) {
-    // Safety net: two simultaneous requests with the same code hit the unique index.
-    if (isDuplicateKeyError(error)) {
-      throw new AppError(409, DUPLICATE_CODE_MESSAGE);
-    }
-    throw error;
-  }
+   return toPublicEvent(await withDuplicateCodeCheck(() => Event.create(data)));
 }
 
 export async function listUpcomingEvents() {
@@ -125,17 +129,9 @@ export async function updateEvent(id: string, input: Record<string, unknown>) {
     throw new AppError(409, DUPLICATE_CODE_MESSAGE);
   }
 
-  try {
     event.set(changes);
-    await event.save();
-    return toPublicEvent(event);
-  } catch (error) {
-    // Safety net for two simultaneous updates claiming the same code.
-    if (isDuplicateKeyError(error)) {
-      throw new AppError(409, DUPLICATE_CODE_MESSAGE);
-    }
-    throw error;
-  }
+  await withDuplicateCodeCheck(() => event.save());
+  return toPublicEvent(event);
 }
 
 export async function deleteEvent(id: string): Promise<void> {
