@@ -23,3 +23,7 @@ export async function seedEvent(overrides: Partial<IEvent> = {}) {
     ...overrides,
   });
 }
+
+export async function seatsOf(eventId: string) {
+  return (await Event.findById(eventId))?.seatsAvailable;
+}
