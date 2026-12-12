@@ -6,4 +6,6 @@ module.exports = {
   testMatch: ['**/*.test.ts'],
   clearMocks: true,
   testTimeout: 30000,
+  // All test files share one database, so they must not run at the same time.
+  maxWorkers: 1,
 };
