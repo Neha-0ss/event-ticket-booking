@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { create, list, search } from '../controllers/eventController';
+import { create, list, remove, search, update } from '../controllers/eventController';
 import { authenticate, requireAdmin } from '../middleware/auth';
 
 const router = Router();
@@ -8,5 +8,7 @@ const router = Router();
 router.get('/search', authenticate, search);
 router.get('/', authenticate, list);
 router.post('/', authenticate, requireAdmin, create);
+router.put('/:id', authenticate, requireAdmin, update);
+router.delete('/:id', authenticate, requireAdmin, remove);
 
 export default router;

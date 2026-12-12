@@ -5,6 +5,7 @@ import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
 import { parseSearchCriteria } from '../validation/eventSearchValidation';
 
 
+
 import {
   parseCategory,
   parseEventCode,
@@ -82,4 +83,66 @@ export async function searchUpcomingEvents(query: Record<string, unknown>) {
 
   const events = await search.sort({ startsAt: 1 });
   return events.map(toPublicEvent);
+}
+
+const EVENT_NOT_FOUND = 'Event not found';
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
+// A malformed id can never match an event, so it is reported as "not found".
+function assertEventId(id: string): void {
+  if (!OBJECT_ID_PATTERN.test(id)) {
+    throw new AppError(404, EVENT_NOT_FOUND);
+  }
+}
+
+export async function updateEvent(id: string, input: Record<string, unknown>) {
+  assertEventId(id);
+
+  if (input.seatsAvailable !== undefined) {
+    throw new AppError(400, 'Seats cannot be changed here. Use the add-seats endpoint instead');
+  }
+
+  // Only the fields that were sent are validated and changed.
+  const changes: Partial<IEvent> = {};
+  if (input.code !== undefined) changes.code = parseEventCode(input.code);
+  if (input.name !== undefined) changes.name = parseRequiredText(input.name, 'Name');
+  if (input.venue !== undefined) changes.venue = parseRequiredText(input.venue, 'Venue');
+  if (input.category !== undefined) changes.category = parseCategory(input.category);
+  if (input.startsAt !== undefined) changes.startsAt = parseFutureDate(input.startsAt);
+  if (input.ticketPrice !== undefined) changes.ticketPrice = parsePrice(input.ticketPrice);
+
+  if (Object.keys(changes).length === 0) {
+    throw new AppError(400, 'No valid fields to update were provided');
+  }
+
+  const event = await Event.findById(id);
+  if (!event) {
+    throw new AppError(404, EVENT_NOT_FOUND);
+  }
+
+  // The event is allowed to keep its own code, but no other event may already use it.
+  if (changes.code && (await Event.exists({ code: changes.code, _id: { $ne: event._id } }))) {
+    throw new AppError(409, DUPLICATE_CODE_MESSAGE);
+  }
+
+  try {
+    event.set(changes);
+    await event.save();
+    return toPublicEvent(event);
+  } catch (error) {
+    // Safety net for two simultaneous updates claiming the same code.
+    if (isDuplicateKeyError(error)) {
+      throw new AppError(409, DUPLICATE_CODE_MESSAGE);
+    }
+    throw error;
+  }
+}
+
+export async function deleteEvent(id: string): Promise<void> {
+  assertEventId(id);
+
+  const deleted = await Event.findByIdAndDelete(id);
+  if (!deleted) {
+    throw new AppError(404, EVENT_NOT_FOUND);
+  }
 }
