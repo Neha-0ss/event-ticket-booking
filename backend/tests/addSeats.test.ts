@@ -4,7 +4,7 @@ import app from '../src/app';
 import { Event } from '../src/models/Event';
 import { connectTestDB, clearDatabase, closeTestDB } from './helpers/db';
 import { createUserWithToken } from './helpers/auth';
-import { seedEvent } from './helpers/events';
+import { seatsOf, seedEvent } from './helpers/events';
 
 beforeAll(connectTestDB);
 afterEach(clearDatabase);
@@ -15,10 +15,6 @@ function addSeats(token: string, eventId: string, body: Record<string, unknown>)
     .post(`/api/events/${eventId}/add-seats`)
     .set('Authorization', `Bearer ${token}`)
     .send(body);
-}
-
-async function seatsOf(eventId: string) {
-  return (await Event.findById(eventId))?.seatsAvailable;
 }
 
 describe('POST /api/events/:id/add-seats', () => {
