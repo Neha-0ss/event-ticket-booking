@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import {
+  addSeatsToEvent,
   createEvent,
   deleteEvent,
   listUpcomingEvents,
@@ -27,4 +28,8 @@ export async function update(req: Request, res: Response): Promise<void> {
 export async function remove(req: Request, res: Response): Promise<void> {
   await deleteEvent(String(req.params.id));
   res.status(204).send();
+}
+
+export async function addSeats(req: Request, res: Response): Promise<void> {
+  res.status(200).json(await addSeatsToEvent(String(req.params.id), req.body ?? {}));
 }

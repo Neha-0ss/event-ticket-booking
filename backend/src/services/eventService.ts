@@ -3,6 +3,7 @@ import { AppError } from '../errors/AppError';
 import { Event, IEvent } from '../models/Event';
 import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
 import { parseSearchCriteria } from '../validation/eventSearchValidation';
+import { parsePositiveInteger } from '../validation/quantityValidation';
 
 
 
@@ -141,4 +142,16 @@ export async function deleteEvent(id: string): Promise<void> {
   if (!deleted) {
     throw new AppError(404, EVENT_NOT_FOUND);
   }
+}
+
+export async function addSeatsToEvent(id: string, input: Record<string, unknown>) {
+  assertEventId(id);
+  const seats = parsePositiveInteger(input.seats, 'Seats');
+
+  // $inc is atomic, so simultaneous additions add up correctly.
+  const event = await Event.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { new: true });
+  if (!event) {
+    throw new AppError(404, EVENT_NOT_FOUND);
+  }
+  return toPublicEvent(event);
 }
