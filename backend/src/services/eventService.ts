@@ -70,13 +70,13 @@ export async function searchUpcomingEvents(query: Record<string, unknown>) {
   const criteria = parseSearchCriteria(query);
 
   // Search only ever covers events that have not started yet.
-  const search = Event.find().where('startsAt').gt(new Date());
+  const search = Event.find().gt('startsAt', new Date());
 
   if (criteria.name) search.where('name').regex(containsIgnoringCase(criteria.name));
   if (criteria.venue) search.where('venue').regex(containsIgnoringCase(criteria.venue));
   if (criteria.category) search.where('category').equals(criteria.category);
-  if (criteria.from) search.where('startsAt').gte(criteria.from);
-  if (criteria.to) search.where('startsAt').lte(criteria.to);
+  if (criteria.from) search.gte('startsAt', criteria.from);
+  if (criteria.to) search.lte('startsAt', criteria.to);
   if (criteria.minPrice !== undefined) search.where('ticketPrice').gte(criteria.minPrice);
   if (criteria.maxPrice !== undefined) search.where('ticketPrice').lte(criteria.maxPrice);
 
