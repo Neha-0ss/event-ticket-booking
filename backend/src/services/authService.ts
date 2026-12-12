@@ -31,6 +31,14 @@ function toPublicUser(user: HydratedDocument<IUser>) {
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function buildAuthResponse(user: HydratedDocument<IUser>) {
+  return { token: signToken(user), user: toPublicUser(user) };
+}
+
 export async function registerUser(input: RegisterInput) {
   const { name, email, password } = input;
 
@@ -44,7 +52,7 @@ export async function registerUser(input: RegisterInput) {
     throw new AppError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
+ const normalizedEmail = normalizeEmail(email);
 
   if (await User.findOne({ email: normalizedEmail })) {
     throw new AppError(409, 'Email is already registered');
@@ -55,7 +63,7 @@ export async function registerUser(input: RegisterInput) {
   try {
     // The role is never read from the request, so everyone starts as a normal user.
     const user = await User.create({ name: name.trim(), email: normalizedEmail, passwordHash });
-    return { token: signToken(user), user: toPublicUser(user) };
+    return buildAuthResponse(user);
   } catch (error) {
     // Safety net: two simultaneous sign-ups with the same email hit the unique index.
     if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) {
@@ -79,8 +87,7 @@ export async function loginUser(input: LoginInput) {
   if (!isNonEmptyString(email) || typeof password !== 'string' || password.length === 0) {
     throw new AppError(400, 'Email and password are required');
   }
-
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
+const user = await User.findOne({ email: normalizeEmail(email) });
   if (!user) {
     throw new AppError(401, INVALID_CREDENTIALS);
   }
@@ -90,5 +97,5 @@ export async function loginUser(input: LoginInput) {
     throw new AppError(401, INVALID_CREDENTIALS);
   }
 
-  return { token: signToken(user), user: toPublicUser(user) };
+  return buildAuthResponse(user);
 }
