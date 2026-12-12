@@ -4,6 +4,8 @@ import { Event, IEvent } from '../models/Event';
 import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
 import { parseSearchCriteria } from '../validation/eventSearchValidation';
 import { parsePositiveInteger } from '../validation/quantityValidation';
+import { EVENT_NOT_FOUND } from '../errors/messages';
+import { isObjectId } from '../validation/objectId';
 
 
 
@@ -90,12 +92,11 @@ export async function searchUpcomingEvents(query: Record<string, unknown>) {
   return events.map(toPublicEvent);
 }
 
-const EVENT_NOT_FOUND = 'Event not found';
-const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+
 
 // A malformed id can never match an event, so it is reported as "not found".
 function assertEventId(id: string): void {
-  if (!OBJECT_ID_PATTERN.test(id)) {
+  if (!isObjectId(id)) {
     throw new AppError(404, EVENT_NOT_FOUND);
   }
 }
