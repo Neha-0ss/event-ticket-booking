@@ -1,10 +1,12 @@
 import { HydratedDocument, Types } from 'mongoose';
 import { AppError } from '../errors/AppError';
-import { EVENT_NOT_FOUND } from '../errors/messages';
+import { BOOKING_NOT_FOUND, EVENT_NOT_FOUND } from '../errors/messages';
 import { Booking, IBooking } from '../models/Booking';
 import { Event } from '../models/Event';
 import { isObjectId } from '../validation/objectId';
 import { parsePositiveInteger } from '../validation/quantityValidation';
+
+const ALREADY_CANCELLED = 'Booking is already cancelled';
 
 // Avoids floating-point noise such as 59.97000000000001.
 function roundMoney(amount: number): number {
@@ -70,4 +72,71 @@ export async function bookTickets(userId: string, eventId: string, input: Record
     await Event.updateOne({ _id: event._id }, { $inc: { seatsAvailable: tickets } });
     throw error;
   }
+}
+
+export async function cancelBooking(userId: string, bookingId: string) {
+  if (!isObjectId(bookingId)) {
+    throw new AppError(404, BOOKING_NOT_FOUND);
+  }
+
+  const booking = await Booking.findById(bookingId);
+  if (!booking) {
+    throw new AppError(404, BOOKING_NOT_FOUND);
+  }
+  if (booking.user.toString() !== userId) {
+    throw new AppError(403, 'You can only cancel your own bookings');
+  }
+  if (booking.status === 'cancelled') {
+    throw new AppError(409, ALREADY_CANCELLED);
+  }
+
+  const event = await Event.findById(booking.event);
+  if (!event) {
+    throw new AppError(404, EVENT_NOT_FOUND);
+  }
+  if (event.startsAt.getTime() <= Date.now()) {
+    throw new AppError(409, 'Cannot cancel a booking after the event has started');
+  }
+
+  // Atomic status change: if two cancellations arrive together, only one can win.
+  const cancelled = await Booking.findOneAndUpdate(
+    { _id: booking._id, status: 'confirmed' },
+    { status: 'cancelled', cancelledAt: new Date() },
+    { new: true },
+  );
+  if (!cancelled) {
+    throw new AppError(409, ALREADY_CANCELLED);
+  }
+
+  try {
+    await Event.updateOne({ _id: booking.event }, { $inc: { seatsAvailable: booking.tickets } });
+  } catch (error) {
+    // Undo the status change so bookings and seats stay consistent.
+    await Booking.updateOne(
+      { _id: booking._id },
+      { $set: { status: 'confirmed' }, $unset: { cancelledAt: 1 } },
+    );
+    throw error;
+  }
+
+  return toPublicBooking(cancelled);
+}
+
+export async function listUserBookings(userId: string) {
+  const bookings = await Booking.find({ user: new Types.ObjectId(userId) }).sort({ bookedAt: -1 });
+  const events = await Event.find({ _id: { $in: bookings.map((booking) => booking.event) } });
+  const eventsById = new Map(events.map((event) => [event.id, event] as const));
+  const now = Date.now();
+
+  return bookings.map((booking) => {
+    const event = eventsById.get(booking.event.toString());
+    return {
+      ...toPublicBooking(booking),
+      event: event
+        ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
+        : { id: booking.event.toString() },
+      // The server decides, so the frontend only has to show or hide the Cancel button.
+      canCancel: booking.status === 'confirmed' && event !== undefined && event.startsAt.getTime() > now,
+    };
+  });
 }

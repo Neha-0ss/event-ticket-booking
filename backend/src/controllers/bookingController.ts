@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import { AppError } from '../errors/AppError';
 import type { AuthenticatedRequest } from '../middleware/auth';
-import { bookTickets } from '../services/bookingService';
+import { bookTickets, cancelBooking, listUserBookings } from '../services/bookingService';
 
 function requireUserId(req: AuthenticatedRequest): string {
   if (!req.user) {
@@ -13,4 +13,13 @@ function requireUserId(req: AuthenticatedRequest): string {
 export async function book(req: AuthenticatedRequest, res: Response): Promise<void> {
   const booking = await bookTickets(requireUserId(req), String(req.params.id), req.body ?? {});
   res.status(201).json(booking);
+}
+
+export async function cancel(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const booking = await cancelBooking(requireUserId(req), String(req.params.id));
+  res.status(200).json(booking);
+}
+
+export async function listMine(req: AuthenticatedRequest, res: Response): Promise<void> {
+  res.status(200).json(await listUserBookings(requireUserId(req)));
 }
