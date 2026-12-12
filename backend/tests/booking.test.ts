@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app';
@@ -5,7 +6,7 @@ import { Booking } from '../src/models/Booking';
 import { Event } from '../src/models/Event';
 import { connectTestDB, clearDatabase, closeTestDB } from './helpers/db';
 import { createUserWithToken } from './helpers/auth';
-import { daysFromNow, seedEvent } from './helpers/events';
+import { daysFromNow, seedEvent, seatsOf } from './helpers/events';
 
 beforeAll(connectTestDB);
 afterEach(clearDatabase);
@@ -16,10 +17,6 @@ function book(token: string, eventId: string, body: Record<string, unknown>) {
     .post(`/api/events/${eventId}/book`)
     .set('Authorization', `Bearer ${token}`)
     .send(body);
-}
-
-async function seatsOf(eventId: string) {
-  return (await Event.findById(eventId))?.seatsAvailable;
 }
 
 describe('POST /api/events/:id/book', () => {

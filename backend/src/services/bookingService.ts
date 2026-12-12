@@ -1,3 +1,4 @@
+
 import { HydratedDocument, Types } from 'mongoose';
 import { AppError } from '../errors/AppError';
 import { BOOKING_NOT_FOUND, EVENT_NOT_FOUND } from '../errors/messages';
@@ -7,6 +8,10 @@ import { isObjectId } from '../validation/objectId';
 import { parsePositiveInteger } from '../validation/quantityValidation';
 
 const ALREADY_CANCELLED = 'Booking is already cancelled';
+
+function hasStarted(startsAt: Date): boolean {
+  return startsAt.getTime() <= Date.now();
+}
 
 // Avoids floating-point noise such as 59.97000000000001.
 function roundMoney(amount: number): number {
@@ -31,7 +36,7 @@ async function explainBookingFailure(eventId: string): Promise<AppError> {
   if (!event) {
     return new AppError(404, EVENT_NOT_FOUND);
   }
-  if (event.startsAt.getTime() <= Date.now()) {
+  if (hasStarted(event.startsAt)) {
     return new AppError(409, 'Event has already started');
   }
   if (event.seatsAvailable === 0) {
@@ -94,7 +99,7 @@ export async function cancelBooking(userId: string, bookingId: string) {
   if (!event) {
     throw new AppError(404, EVENT_NOT_FOUND);
   }
-  if (event.startsAt.getTime() <= Date.now()) {
+  if (hasStarted(event.startsAt)) {
     throw new AppError(409, 'Cannot cancel a booking after the event has started');
   }
 
@@ -126,7 +131,6 @@ export async function listUserBookings(userId: string) {
   const bookings = await Booking.find({ user: new Types.ObjectId(userId) }).sort({ bookedAt: -1 });
   const events = await Event.find({ _id: { $in: bookings.map((booking) => booking.event) } });
   const eventsById = new Map(events.map((event) => [event.id, event] as const));
-  const now = Date.now();
 
   return bookings.map((booking) => {
     const event = eventsById.get(booking.event.toString());
@@ -136,7 +140,7 @@ export async function listUserBookings(userId: string) {
         ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
         : { id: booking.event.toString() },
       // The server decides, so the frontend only has to show or hide the Cancel button.
-      canCancel: booking.status === 'confirmed' && event !== undefined && event.startsAt.getTime() > now,
+      canCancel: booking.status === 'confirmed' && event !== undefined && !hasStarted(event.startsAt),
     };
   });
 }
