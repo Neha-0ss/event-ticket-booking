@@ -52,7 +52,7 @@ export async function bookTickets(userId: string, eventId: string, input: Record
   const event = await Event.findOneAndUpdate(
     { _id: eventId, startsAt: { $gt: new Date() }, seatsAvailable: { $gte: tickets } },
     { $inc: { seatsAvailable: -tickets } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!event) {
     throw await explainBookingFailure(eventId);
@@ -102,7 +102,7 @@ export async function cancelBooking(userId: string, bookingId: string) {
   const cancelled = await Booking.findOneAndUpdate(
     { _id: booking._id, status: 'confirmed' },
     { status: 'cancelled', cancelledAt: new Date() },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!cancelled) {
     throw new AppError(409, ALREADY_CANCELLED);

@@ -150,7 +150,7 @@ export async function addSeatsToEvent(id: string, input: Record<string, unknown>
   const seats = parsePositiveInteger(input.seats, 'Seats');
 
   // $inc is atomic, so simultaneous additions add up correctly.
-  const event = await Event.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { new: true });
+  const event = await Event.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { returnDocument: 'after' });
   if (!event) {
     throw new AppError(404, EVENT_NOT_FOUND);
   }
