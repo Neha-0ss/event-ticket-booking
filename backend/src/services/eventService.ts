@@ -52,3 +52,8 @@ export async function createEvent(input: Record<string, unknown>) {
     throw error;
   }
 }
+
+export async function listUpcomingEvents() {
+  const events = await Event.find({ startsAt: { $gt: new Date() } }).sort({ startsAt: 1 });
+  return events.map(toPublicEvent);
+}
