@@ -64,3 +64,31 @@ export async function registerUser(input: RegisterInput) {
     throw error;
   }
 }
+
+export interface LoginInput {
+  email?: unknown;
+  password?: unknown;
+}
+
+// One shared message, so a response never reveals whether an email is registered.
+const INVALID_CREDENTIALS = 'Invalid email or password';
+
+export async function loginUser(input: LoginInput) {
+  const { email, password } = input;
+
+  if (!isNonEmptyString(email) || typeof password !== 'string' || password.length === 0) {
+    throw new AppError(400, 'Email and password are required');
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  if (!user) {
+    throw new AppError(401, INVALID_CREDENTIALS);
+  }
+
+  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+  if (!passwordMatches) {
+    throw new AppError(401, INVALID_CREDENTIALS);
+  }
+
+  return { token: signToken(user), user: toPublicUser(user) };
+}
