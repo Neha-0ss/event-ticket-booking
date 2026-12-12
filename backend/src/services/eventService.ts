@@ -1,6 +1,9 @@
 import { HydratedDocument } from 'mongoose';
 import { AppError } from '../errors/AppError';
 import { Event, IEvent } from '../models/Event';
+import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
+
+
 import {
   parseCategory,
   parseEventCode,
@@ -10,7 +13,7 @@ import {
   parseSeats,
 } from '../validation/eventValidation';
 
-const DUPLICATE_KEY_ERROR = 11000;
+
 const DUPLICATE_CODE_MESSAGE = 'An event with this code already exists';
 
 // Only these fields are sent to the client.
@@ -46,7 +49,7 @@ export async function createEvent(input: Record<string, unknown>) {
     return toPublicEvent(await Event.create(data));
   } catch (error) {
     // Safety net: two simultaneous requests with the same code hit the unique index.
-    if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) {
+    if (isDuplicateKeyError(error)) {
       throw new AppError(409, DUPLICATE_CODE_MESSAGE);
     }
     throw error;

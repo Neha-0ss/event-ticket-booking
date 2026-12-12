@@ -2,12 +2,13 @@ import request from 'supertest';
 import app from '../src/app';
 import { connectTestDB, clearDatabase, closeTestDB } from './helpers/db';
 import { createUserWithToken } from './helpers/auth';
+import { daysFromNow } from './helpers/events';
 
 beforeAll(connectTestDB);
 afterEach(clearDatabase);
 afterAll(closeTestDB);
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+
 
 function validEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -15,7 +16,7 @@ function validEvent(overrides: Record<string, unknown> = {}) {
     name: 'Rock Night',
     venue: 'City Arena',
     category: 'concert',
-    startsAt: new Date(Date.now() + 7 * DAY_MS).toISOString(),
+    startsAt: daysFromNow(7).toISOString(),
     ticketPrice: 500,
     seatsAvailable: 100,
     ...overrides,
@@ -116,7 +117,7 @@ describe('POST /api/events', () => {
     ['a blank name', { name: '   ' }],
     ['an unknown category', { category: 'festival' }],
     ['an invalid date', { startsAt: 'not-a-date' }],
-    ['a date in the past', { startsAt: new Date(Date.now() - DAY_MS).toISOString() }],
+    ['a date in the past', { startsAt: daysFromNow(-1).toISOString() }],
     ['a negative price', { ticketPrice: -1 }],
     ['a non-numeric price', { ticketPrice: 'free' }],
     ['a decimal seat count', { seatsAvailable: 10.5 }],

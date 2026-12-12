@@ -4,11 +4,12 @@ import { HydratedDocument } from 'mongoose';
 import { config } from '../config/env';
 import { AppError } from '../errors/AppError';
 import { IUser, User } from '../models/User';
+import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 const BCRYPT_ROUNDS = 10;
-const DUPLICATE_KEY_ERROR = 11000;
+
 
 export interface RegisterInput {
   name?: unknown;
@@ -66,7 +67,7 @@ export async function registerUser(input: RegisterInput) {
     return buildAuthResponse(user);
   } catch (error) {
     // Safety net: two simultaneous sign-ups with the same email hit the unique index.
-    if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) {
+    if (isDuplicateKeyError(error))  {
       throw new AppError(409, 'Email is already registered');
     }
     throw error;
