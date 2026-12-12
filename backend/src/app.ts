@@ -1,10 +1,14 @@
+import cors from 'cors';
 import express from 'express';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import authRoutes from './routes/authRoutes';
-import eventRoutes from './routes/eventRoutes';
 import bookingRoutes from './routes/bookingRoutes';
-import { errorHandler } from './middleware/errorHandler';
+import eventRoutes from './routes/eventRoutes';
 
 const app = express();
+
+// Lets the React frontend (a different origin) call this API.
+app.use(cors());
 
 // Lets the server read JSON sent in request bodies
 app.use(express.json());
@@ -18,7 +22,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/bookings', bookingRoutes);
 
-// Must be registered last so it catches errors from everything above
+// These two must be registered last
+app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
