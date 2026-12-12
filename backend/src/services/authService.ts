@@ -1,0 +1,66 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { HydratedDocument } from 'mongoose';
+import { config } from '../config/env';
+import { AppError } from '../errors/AppError';
+import { IUser, User } from '../models/User';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
+const BCRYPT_ROUNDS = 10;
+const DUPLICATE_KEY_ERROR = 11000;
+
+export interface RegisterInput {
+  name?: unknown;
+  email?: unknown;
+  password?: unknown;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function signToken(user: HydratedDocument<IUser>): string {
+  return jwt.sign({ sub: user.id, role: user.role }, config.jwtSecret, {
+    expiresIn: config.jwtExpiresIn,
+  });
+}
+
+// Only these fields are ever sent to the client. The password hash stays private.
+function toPublicUser(user: HydratedDocument<IUser>) {
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+}
+
+export async function registerUser(input: RegisterInput) {
+  const { name, email, password } = input;
+
+  if (!isNonEmptyString(name)) {
+    throw new AppError(400, 'Name is required');
+  }
+  if (!isNonEmptyString(email) || !EMAIL_PATTERN.test(email.trim())) {
+    throw new AppError(400, 'A valid email is required');
+  }
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    throw new AppError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (await User.findOne({ email: normalizedEmail })) {
+    throw new AppError(409, 'Email is already registered');
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+
+  try {
+    // The role is never read from the request, so everyone starts as a normal user.
+    const user = await User.create({ name: name.trim(), email: normalizedEmail, passwordHash });
+    return { token: signToken(user), user: toPublicUser(user) };
+  } catch (error) {
+    // Safety net: two simultaneous sign-ups with the same email hit the unique index.
+    if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) {
+      throw new AppError(409, 'Email is already registered');
+    }
+    throw error;
+  }
+}

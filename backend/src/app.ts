@@ -1,4 +1,6 @@
 import express from 'express';
+import authRoutes from './routes/authRoutes';
+import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
 
@@ -9,5 +11,10 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+
+app.use('/api/auth', authRoutes);
+
+// Must be registered last so it catches errors from everything above
+app.use(errorHandler);
 
 export default app;
