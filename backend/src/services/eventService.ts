@@ -2,6 +2,7 @@ import { HydratedDocument } from 'mongoose';
 import { AppError } from '../errors/AppError';
 import { Event, IEvent } from '../models/Event';
 import { isDuplicateKeyError } from '../errors/isDuplicateKeyError';
+import { parseSearchCriteria } from '../validation/eventSearchValidation';
 
 
 import {
@@ -58,5 +59,28 @@ export async function createEvent(input: Record<string, unknown>) {
 
 export async function listUpcomingEvents() {
   const events = await Event.find({ startsAt: { $gt: new Date() } }).sort({ startsAt: 1 });
+  return events.map(toPublicEvent);
+}
+
+// Turns user text into a regex that matches it literally, so "(" or ".*" cannot act as patterns.
+function containsIgnoringCase(text: string): RegExp {
+  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+}
+
+export async function searchUpcomingEvents(query: Record<string, unknown>) {
+  const criteria = parseSearchCriteria(query);
+
+  // Search only ever covers events that have not started yet.
+  const search = Event.find().where('startsAt').gt(new Date());
+
+  if (criteria.name) search.where('name').regex(containsIgnoringCase(criteria.name));
+  if (criteria.venue) search.where('venue').regex(containsIgnoringCase(criteria.venue));
+  if (criteria.category) search.where('category').equals(criteria.category);
+  if (criteria.from) search.where('startsAt').gte(criteria.from);
+  if (criteria.to) search.where('startsAt').lte(criteria.to);
+  if (criteria.minPrice !== undefined) search.where('ticketPrice').gte(criteria.minPrice);
+  if (criteria.maxPrice !== undefined) search.where('ticketPrice').lte(criteria.maxPrice);
+
+  const events = await search.sort({ startsAt: 1 });
   return events.map(toPublicEvent);
 }
