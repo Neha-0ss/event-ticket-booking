@@ -1,8 +1,10 @@
 import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import AdminPage from './pages/AdminPage';
 import EventsPage from './pages/EventsPage';
 import LoginPage from './pages/LoginPage';
+import MyBookingsPage from './pages/MyBookingsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import RegisterPage from './pages/RegisterPage';
 
@@ -14,6 +16,10 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<EventsPage />} />
+          <Route path="/bookings" element={<MyBookingsPage />} />
+        </Route>
+        <Route element={<ProtectedRoute adminOnly />}>
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

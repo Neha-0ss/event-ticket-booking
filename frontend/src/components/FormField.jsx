@@ -7,6 +7,9 @@ export default function FormField({
   autoComplete,
   hint,
   required = true,
+  min,
+  max,
+  step,
 }) {
   return (
     <div>
@@ -20,6 +23,9 @@ export default function FormField({
         value={value}
         required={required}
         autoComplete={autoComplete}
+        min={min}
+        max={max}
+        step={step}
         onChange={(event) => onChange(event.target.value)}
         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
       />
