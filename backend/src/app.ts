@@ -1,6 +1,8 @@
 import express from 'express';
 import authRoutes from './routes/authRoutes';
+import eventRoutes from './routes/eventRoutes';
 import { errorHandler } from './middleware/errorHandler';
+
 
 const app = express();
 
@@ -13,6 +15,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/events', eventRoutes);
 
 // Must be registered last so it catches errors from everything above
 app.use(errorHandler);

@@ -1,0 +1,54 @@
+import { HydratedDocument } from 'mongoose';
+import { AppError } from '../errors/AppError';
+import { Event, IEvent } from '../models/Event';
+import {
+  parseCategory,
+  parseEventCode,
+  parseFutureDate,
+  parsePrice,
+  parseRequiredText,
+  parseSeats,
+} from '../validation/eventValidation';
+
+const DUPLICATE_KEY_ERROR = 11000;
+const DUPLICATE_CODE_MESSAGE = 'An event with this code already exists';
+
+// Only these fields are sent to the client.
+export function toPublicEvent(event: HydratedDocument<IEvent>) {
+  return {
+    id: event.id,
+    code: event.code,
+    name: event.name,
+    venue: event.venue,
+    category: event.category,
+    startsAt: event.startsAt,
+    ticketPrice: event.ticketPrice,
+    seatsAvailable: event.seatsAvailable,
+  };
+}
+
+export async function createEvent(input: Record<string, unknown>) {
+  const data: IEvent = {
+    code: parseEventCode(input.code),
+    name: parseRequiredText(input.name, 'Name'),
+    venue: parseRequiredText(input.venue, 'Venue'),
+    category: parseCategory(input.category),
+    startsAt: parseFutureDate(input.startsAt),
+    ticketPrice: parsePrice(input.ticketPrice),
+    seatsAvailable: parseSeats(input.seatsAvailable),
+  };
+
+  if (await Event.exists({ code: data.code })) {
+    throw new AppError(409, DUPLICATE_CODE_MESSAGE);
+  }
+
+  try {
+    return toPublicEvent(await Event.create(data));
+  } catch (error) {
+    // Safety net: two simultaneous requests with the same code hit the unique index.
+    if ((error as { code?: number }).code === DUPLICATE_KEY_ERROR) {
+      throw new AppError(409, DUPLICATE_CODE_MESSAGE);
+    }
+    throw error;
+  }
+}
