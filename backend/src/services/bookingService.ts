@@ -6,6 +6,8 @@ import { Booking, IBooking } from '../models/Booking';
 import { Event } from '../models/Event';
 import { isObjectId } from '../validation/objectId';
 import { parsePositiveInteger } from '../validation/quantityValidation';
+import { User } from '../models/User';
+import { parseBookingFilters } from '../validation/bookingFilterValidation';
 
 const ALREADY_CANCELLED = 'Booking is already cancelled';
 
@@ -141,6 +143,35 @@ export async function listUserBookings(userId: string) {
         : { id: booking.event.toString() },
       // The server decides, so the frontend only has to show or hide the Cancel button.
       canCancel: booking.status === 'confirmed' && event !== undefined && !hasStarted(event.startsAt),
+    };
+  });
+}
+
+export async function listAllBookings(query: Record<string, unknown>) {
+  const filters = parseBookingFilters(query);
+
+  const search = Booking.find();
+  if (filters.event) search.where('event').equals(filters.event);
+  if (filters.status) search.where('status').equals(filters.status);
+  const bookings = await search.sort({ bookedAt: -1 });
+
+  const [users, events] = await Promise.all([
+    User.find({ _id: { $in: bookings.map((booking) => booking.user) } }),
+    Event.find({ _id: { $in: bookings.map((booking) => booking.event) } }),
+  ]);
+  const usersById = new Map(users.map((user) => [user.id, user] as const));
+  const eventsById = new Map(events.map((event) => [event.id, event] as const));
+
+  return bookings.map((booking) => {
+    const user = usersById.get(booking.user.toString());
+    const event = eventsById.get(booking.event.toString());
+    return {
+      ...toPublicBooking(booking),
+      // Only these three user fields are shared. The password hash never leaves the server.
+      user: user ? { id: user.id, name: user.name, email: user.email } : { id: booking.user.toString() },
+      event: event
+        ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
+        : { id: booking.event.toString() },
     };
   });
 }
