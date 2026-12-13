@@ -1,7 +1,9 @@
+
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import Alert from '../components/Alert';
 import EventForm from '../components/EventForm';
+import AdminTabs from '../components/AdminTabs';
 import { categoryLabel, formatDateTime, formatPrice } from '../utils/format';
 
 function AdminEventRow({ event, onEdit, onChanged, onError }) {
@@ -13,6 +15,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
     submitEvent.preventDefault();
     const amount = Number(seats);
     setBusy(true);
+
     try {
       await api.post(`/events/${event.id}/add-seats`, { seats: amount });
       setSeats('');
@@ -26,6 +29,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
 
   async function handleDelete() {
     setBusy(true);
+
     try {
       await api.delete(`/events/${event.id}`);
       onChanged(`Deleted ${event.name}.`);
@@ -49,6 +53,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
             {formatDateTime(event.startsAt)} · {formatPrice(event.ticketPrice)} · {event.seatsAvailable} seats left
           </p>
         </div>
+
         <div className="flex gap-2">
           <button
             type="button"
@@ -57,6 +62,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
           >
             Edit
           </button>
+
           {confirmingDelete ? (
             <>
               <button
@@ -67,6 +73,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
               >
                 Confirm delete
               </button>
+
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
@@ -91,6 +98,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
         <label htmlFor={`seats-${event.id}`} className="text-sm text-slate-600">
           Add seats
         </label>
+
         <input
           id={`seats-${event.id}`}
           type="number"
@@ -101,6 +109,7 @@ function AdminEventRow({ event, onEdit, onChanged, onError }) {
           required
           className="w-28 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
         />
+
         <button
           type="submit"
           disabled={busy}
@@ -118,12 +127,13 @@ export default function AdminPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const [editing, setEditing] = useState(null); // null, 'new' or an event
+  const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
+
     api
       .get('/events/search')
       .then((data) => {
@@ -132,6 +142,7 @@ export default function AdminPage() {
       .catch((err) => {
         if (!cancelled) setError(err.message);
       });
+
     return () => {
       cancelled = true;
     };
@@ -159,6 +170,7 @@ export default function AdminPage() {
   async function handleSave(payload) {
     setSaving(true);
     setFormError('');
+
     try {
       if (editing === 'new') {
         await api.post('/events', payload);
@@ -167,6 +179,7 @@ export default function AdminPage() {
         await api.put(`/events/${editing.id}`, payload);
         handleChanged('Event updated.');
       }
+
       setEditing(null);
     } catch (err) {
       setFormError(err.message);
@@ -177,11 +190,16 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-6">
+      <AdminTabs />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">Manage events</h1>
-          <p className="mt-1 text-slate-500">Upcoming events. Events that already started can no longer be booked.</p>
+          <p className="mt-1 text-slate-500">
+            Upcoming events. Events that already started can no longer be booked.
+          </p>
         </div>
+
         {editing === null && (
           <button
             type="button"
@@ -208,11 +226,15 @@ export default function AdminPage() {
       )}
 
       {events === null && !error ? (
-        <p className="py-12 text-center text-slate-500">Loading events...</p>
+        <p className="py-12 text-center text-slate-500">
+          Loading events...
+        </p>
       ) : events && events.length === 0 ? (
         <div className="rounded-2xl bg-white py-12 text-center ring-1 ring-slate-200">
           <p className="font-medium">No upcoming events</p>
-          <p className="mt-1 text-sm text-slate-500">Use "Add event" to create one.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Use "Add event" to create one.
+          </p>
         </div>
       ) : (
         <ul className="space-y-4">

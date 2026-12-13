@@ -1,9 +1,10 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/authContext';
+import { TicketIcon } from './icons';
 
 const linkClass = ({ isActive }) =>
-  `rounded-md px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900'
+  `rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
+    isActive ? 'bg-violet-100 text-violet-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
   }`;
 
 export default function Navbar() {
@@ -16,11 +17,17 @@ export default function Navbar() {
   }
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link to="/" className="text-xl font-bold text-indigo-600">
-          TicketHub
+        <Link to="/" className="flex items-center gap-2">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-700 text-white">
+            <TicketIcon className="h-5 w-5" />
+          </span>
+          <span className="text-xl font-extrabold tracking-tight text-slate-900">
+            Ticket<span className="text-violet-700">Hub</span>
+          </span>
         </Link>
+
         <div className="flex flex-wrap items-center gap-1">
           {isAuthenticated ? (
             <>
@@ -35,11 +42,16 @@ export default function Navbar() {
                   Admin
                 </NavLink>
               )}
-              <span className="hidden px-2 text-sm text-slate-500 sm:inline">{user.name}</span>
+              <span className="ml-2 hidden items-center gap-2 sm:flex">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-violet-600 text-sm font-bold text-white">
+                  {user.name.charAt(0).toUpperCase()}
+                </span>
+                <span className="max-w-32 truncate text-sm font-medium text-slate-700">{user.name}</span>
+              </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="ml-1 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Log out
               </button>
@@ -51,7 +63,7 @@ export default function Navbar() {
               </NavLink>
               <Link
                 to="/register"
-                className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+                className="rounded-full bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800"
               >
                 Sign up
               </Link>
