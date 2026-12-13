@@ -37,11 +37,7 @@ Users can register, browse and search upcoming events, book tickets and cancel t
 
 **Admin: all bookings**
 
-_Screenshot pending: to be added once captured and saved in `docs/screenshots/`._
-
-<!-- When the screenshot is saved, replace the line above with:
-![Admin all bookings](docs/screenshots/<your-file-name>)
--->
+![Admin all bookings](docs/screenshots/admin-bookings.png.png)
 
 ## Features
 
