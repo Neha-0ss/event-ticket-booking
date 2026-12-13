@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
 import type { SignOptions } from 'jsonwebtoken';
+import { parseOrigins } from './cors';
 
 dotenv.config({ quiet: true });
 
@@ -12,4 +13,6 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? '',
   // Typed with the library's own type, so jwt.sign accepts it
   jwtExpiresIn: '1d' as SignOptions['expiresIn'],
+  // Browser origins allowed to call the API. Empty means "any origin" (local development).
+  corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
 };
