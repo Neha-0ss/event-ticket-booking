@@ -18,6 +18,15 @@ export class ApiError extends Error {
   }
 }
 
+// Empty in local development (the Vite proxy forwards /api). In production, set VITE_API_URL
+// to the backend address, for example https://tickethub-api.onrender.com
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
+// Starts the backend early. A free host may be asleep, and waking it takes about a minute.
+export function wakeServer() {
+  fetch(`${API_BASE}/api/health`).catch(() => {});
+}
+
 async function request(method, path, body) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -25,7 +34,7 @@ async function request(method, path, body) {
 
   let response;
   try {
-    response = await fetch(`/api${path}`, {
+       response = await fetch(`${API_BASE}/api${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
