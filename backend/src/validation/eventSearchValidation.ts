@@ -1,5 +1,6 @@
 import { AppError } from '../errors/AppError';
 import { EVENT_CATEGORIES, EventCategory } from '../models/Event';
+import { readOptionalText } from './queryValidation';
 
 export interface EventSearchCriteria {
   name?: string;
@@ -12,18 +13,6 @@ export interface EventSearchCriteria {
 }
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-// Missing or blank values mean "no filter". Anything that is not a single string is rejected.
-function readOptionalText(value: unknown, label: string): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== 'string') {
-    throw new AppError(400, `${label} must be a single value`);
-  }
-  const trimmed = value.trim();
-  return trimmed === '' ? undefined : trimmed;
-}
 
 function readOptionalPrice(value: unknown, label: string): number | undefined {
   const text = readOptionalText(value, label);

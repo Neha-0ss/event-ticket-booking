@@ -3,7 +3,7 @@ import { HydratedDocument, Types } from 'mongoose';
 import { AppError } from '../errors/AppError';
 import { BOOKING_NOT_FOUND, EVENT_NOT_FOUND } from '../errors/messages';
 import { Booking, IBooking } from '../models/Booking';
-import { Event } from '../models/Event';
+import { Event, IEvent } from '../models/Event';
 import { isObjectId } from '../validation/objectId';
 import { parsePositiveInteger } from '../validation/quantityValidation';
 import { User } from '../models/User';
@@ -20,6 +20,16 @@ function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
+function summarizeEvent(event: HydratedDocument<IEvent> | undefined, fallbackId: string) {
+  return event
+    ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
+    : { id: fallbackId };
+}
+
+async function loadEventsById(bookings: HydratedDocument<IBooking>[]) {
+  const events = await Event.find({ _id: { $in: bookings.map((booking) => booking.event) } });
+  return new Map(events.map((event) => [event.id, event] as const));
+}
 export function toPublicBooking(booking: HydratedDocument<IBooking>) {
   return {
     id: booking.id,
@@ -131,16 +141,13 @@ export async function cancelBooking(userId: string, bookingId: string) {
 
 export async function listUserBookings(userId: string) {
   const bookings = await Booking.find({ user: new Types.ObjectId(userId) }).sort({ bookedAt: -1 });
-  const events = await Event.find({ _id: { $in: bookings.map((booking) => booking.event) } });
-  const eventsById = new Map(events.map((event) => [event.id, event] as const));
+  const eventsById = await loadEventsById(bookings);
 
   return bookings.map((booking) => {
     const event = eventsById.get(booking.event.toString());
     return {
       ...toPublicBooking(booking),
-      event: event
-        ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
-        : { id: booking.event.toString() },
+      event: summarizeEvent(event, booking.event.toString()),
       // The server decides, so the frontend only has to show or hide the Cancel button.
       canCancel: booking.status === 'confirmed' && event !== undefined && !hasStarted(event.startsAt),
     };
@@ -155,23 +162,19 @@ export async function listAllBookings(query: Record<string, unknown>) {
   if (filters.status) search.where('status').equals(filters.status);
   const bookings = await search.sort({ bookedAt: -1 });
 
-  const [users, events] = await Promise.all([
+  const [users, eventsById] = await Promise.all([
     User.find({ _id: { $in: bookings.map((booking) => booking.user) } }),
-    Event.find({ _id: { $in: bookings.map((booking) => booking.event) } }),
+    loadEventsById(bookings),
   ]);
   const usersById = new Map(users.map((user) => [user.id, user] as const));
-  const eventsById = new Map(events.map((event) => [event.id, event] as const));
 
   return bookings.map((booking) => {
     const user = usersById.get(booking.user.toString());
-    const event = eventsById.get(booking.event.toString());
     return {
       ...toPublicBooking(booking),
       // Only these three user fields are shared. The password hash never leaves the server.
       user: user ? { id: user.id, name: user.name, email: user.email } : { id: booking.user.toString() },
-      event: event
-        ? { id: event.id, code: event.code, name: event.name, venue: event.venue, startsAt: event.startsAt }
-        : { id: booking.event.toString() },
+      event: summarizeEvent(eventsById.get(booking.event.toString()), booking.event.toString()),
     };
   });
 }

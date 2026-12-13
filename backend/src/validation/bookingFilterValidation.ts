@@ -1,23 +1,13 @@
 import { AppError } from '../errors/AppError';
 import { BOOKING_STATUSES, BookingStatus } from '../models/Booking';
 import { isObjectId } from './objectId';
+import { readOptionalText } from './queryValidation';
 
 export interface BookingFilters {
   event?: string;
   status?: BookingStatus;
 }
 
-// Missing or blank values mean "no filter". Anything that is not a single string is rejected.
-function readOptionalText(value: unknown, label: string): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== 'string') {
-    throw new AppError(400, `${label} must be a single value`);
-  }
-  const trimmed = value.trim();
-  return trimmed === '' ? undefined : trimmed;
-}
 
 export function parseBookingFilters(query: Record<string, unknown>): BookingFilters {
   const event = readOptionalText(query.event, 'Event');
